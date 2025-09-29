@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fake Order Generator — For Testing</title>
+  <!-- Tailwind Play CDN (for quick demo) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 p-6">
+  <div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-semibold mb-4">Fake Order Generator (Canada, Portugal, US, UK, Australia, France)</h1>
+    <p class="text-sm text-gray-600 mb-6">Eita diye tumi random fake order create korte parbe je gula ecommerce testing-e use kora jabe. <strong>Copy/Export</strong> option ase.</p>
+
+    <div class="bg-white shadow rounded-lg p-4 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+        <div>
+          <label class="block text-sm font-medium">Country</label>
+          <select id="country" class="mt-1 block w-full rounded border-gray-300 p-2">
+            <option value="US">United States (US)</option>
+            <option value="CA">Canada</option>
+            <option value="PT">Portugal</option>
+            <option value="GB">United Kingdom (UK)</option>
+            <option value="AU">Australia</option>
+            <option value="FR">France</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Generate count</label>
+          <input id="count" type="number" min="1" value="1" class="mt-1 block w-full rounded border-gray-300 p-2" />
+        </div>
+
+        <div class="flex items-end">
+          <button id="generateBtn" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700">Generate</button>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="copyCsv" class="px-3 py-2 bg-green-500 text-white rounded">Copy CSV</button>
+        <button id="clear" class="px-3 py-2 bg-red-500 text-white rounded">Clear</button>
+      </div>
+    </div>
+
+    <div id="resultsWrap" class="bg-white shadow rounded-lg p-4">
+      <h2 class="font-medium mb-3">Generated Orders</h2>
+      <div class="overflow-x-auto">
+        <table id="resultsTable" class="min-w-full text-sm">
+          <thead class="bg-gray-100 text-left">
+            <tr>
+              <th class="p-2">#</th>
+              <th class="p-2">First name</th>
+              <th class="p-2">Last name</th>
+              <th class="p-2">Company</th>
+              <th class="p-2">Country</th>
+              <th class="p-2">Street</th>
+              <th class="p-2">Apt/Unit</th>
+              <th class="p-2">City</th>
+              <th class="p-2">State/Region</th>
+              <th class="p-2">ZIP/Postcode</th>
+              <th class="p-2">Phone</th>
+              <th class="p-2">Email</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- <p class="text-xs text-gray-500 mt-3">Note: Eta test data generate korar jonno. Real user data theke alada.</p> -->
+  </div>
+
+  <script>
+    // Simple random helpers and datasets for each country
+    const datasets = {
+      US: {
+        first: ['James','Mary','John','Patricia','Robert','Jennifer','Michael','Linda','William','Elizabeth'],
+        last: ['Smith','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez'],
+        streets: ['Main St','Oak St','Pine Ave','Maple Ave','Cedar St','Elm St','Washington Blvd','Sunset Blvd'],
+        cities: ['Los Angeles','New York','Chicago','Houston','Phoenix','San Diego','San Francisco','Dallas'],
+        states: ['California','Texas','Florida','New York','Illinois','Pennsylvania','Ohio','Georgia'],
+        phonePattern: '(xxx) xxx-xxxx',
+        zipPattern: '#####'
+      },
+      CA: {
+        first: ['Liam','Olivia','Noah','Emma','Lucas','Charlotte','Benjamin','Amelia','Ethan','Ava'],
+        last: ['Brown','Martin','Tremblay','Gagnon','Roy','Lee','Walker','Hall','Allen','Young'],
+        streets: ['King St','Queen St','Bloor St','Yonge St','Granville St','Richmond St'],
+        cities: ['Toronto','Vancouver','Montreal','Calgary','Ottawa','Edmonton'],
+        states: ['Ontario','Quebec','British Columbia','Alberta','Manitoba'],
+        phonePattern: 'xxx-xxx-xxxx',
+        zipPattern: 'A#A #A#' // Canadian postal code pattern (letters & digits)
+      },
+      PT: {
+        first: ['João','Maria','José','Ana','António','Isabel','Manuel','Helena','Paulo','Rita'],
+        last: ['Silva','Santos','Ferreira','Pereira','Oliveira','Costa','Rodrigues','Martins'],
+        streets: ['Rua da Liberdade','Avenida da República','Rua Nova','Praça do Município','Avenida Central'],
+        cities: ['Lisbon','Porto','Braga','Coimbra','Faro'],
+        states: ['Lisboa','Porto','Braga','Coimbra'],
+        phonePattern: '9xx xxx xxx',
+        zipPattern: '####-###'
+      },
+      GB: {
+        first: ['Oliver','Olivia','George','Amelia','Arthur','Isla','Noah','Ava','Harry','Emily'],
+        last: ['Smith','Jones','Taylor','Brown','Williams','Wilson','Johnson','Davies'],
+        streets: ['High St','Station Rd','Church St','London Rd','Victoria Rd'],
+        cities: ['London','Birmingham','Manchester','Leeds','Glasgow'],
+        states: ['England','Scotland','Wales','Northern Ireland'],
+        phonePattern: '0xxxx xxxxxx',
+        zipPattern: 'AA# #AA' // simplified
+      },
+      AU: {
+        first: ['Oliver','Charlotte','Noah','Olivia','William','Amelia','Jack','Mia','Lucas','Harper'],
+        last: ['Smith','Jones','Williams','Brown','Taylor','Wilson','Johnson','White'],
+        streets: ['George St','King St','Queen St','Smith St','Victoria St'],
+        cities: ['Sydney','Melbourne','Brisbane','Perth','Adelaide'],
+        states: ['NSW','VIC','QLD','WA','SA','TAS'],
+        phonePattern: '04xx xxx xxx',
+        zipPattern: '####'
+      },
+      FR: {
+        first: ['Jean','Marie','Pierre','Sophie','Michel','Camille','Luc','Juliette','Antoine','Claire'],
+        last: ['Martin','Bernard','Dubois','Thomas','Robert','Richard','Petit','Durand'],
+        streets: ['Rue de la Paix','Avenue Victor Hugo','Rue Saint-Honoré','Boulevard Saint-Germain'],
+        cities: ['Paris','Marseille','Lyon','Toulouse','Nice'],
+        states: ['Île-de-France','Provence-Alpes-Côte d\'Azur','Auvergne-Rhône-Alpes'],
+        phonePattern: '0x xx xx xx xx',
+        zipPattern: '#####'
+      }
+    };
+
+    function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+    function randomFromPattern(pattern){
+      // # -> digit, x -> digit, A -> uppercase letter, a -> lowercase letter
+      return pattern.split('').map(ch=>{
+        if(ch === '#') return String(randInt(0,9));
+        if(ch === 'x') return String(randInt(0,9));
+        if(ch === 'A') return String.fromCharCode(65+randInt(0,25));
+        if(ch === 'a') return String.fromCharCode(97+randInt(0,25));
+        return ch;
+      }).join('');
+    }
+
+    function generatePhone(pattern){
+      return randomFromPattern(pattern.replace(/9/g,'x'));
+    }
+
+    function generateEmail(first,last){
+      const domains = ['example.com','mailinator.com','testmail.com','fakemail.com','demo.com'];
+      const num = randInt(1,9999);
+      const local = ${first.toLowerCase()}.${last.toLowerCase()}${num}.replace(/[^a-z0-9._-]/g,'');
+      return ${local}@${pick(domains)};
+    }
+
+    function generateAddress(country){
+      const ds = datasets[country];
+      const first = pick(ds.first);
+      const last = pick(ds.last);
+      const company = Math.random() < 0.3 ? pick(['Acme Co','Demo Ltd','Alpha LLC','Beta Inc','Shop Test']) : '';
+      const streetNum = randInt(1,999);
+      const street = ${streetNum} ${pick(ds.streets)};
+      const apt = Math.random() < 0.4 ? (randInt(1,50) + (Math.random()<0.5? 'Apt':'Unit') + ' ' + randInt(1,999)) : '';
+      const city = pick(ds.cities);
+      const state = pick(ds.states);
+      const zip = randomFromPattern(ds.zipPattern);
+      const phone = generatePhone(ds.phonePattern);
+      const email = generateEmail(first,last);
+
+      return {
+        first,last,company,country,street,apt,city,state,zip,phone,email
+      };
+    }
+
+    // DOM hooks
+    const countryEl = document.getElementById('country');
+    const countEl = document.getElementById('count');
+    const generateBtn = document.getElementById('generateBtn');
+    const resultsBody = document.getElementById('resultsBody');
+    const copyCsvBtn = document.getElementById('copyCsv');
+    const clearBtn = document.getElementById('clear');
+
+    generateBtn.addEventListener('click',()=>{
+      const country = countryEl.value;
+      let count = parseInt(countEl.value) || 1;
+      // cap to prevent huge DOM stress - but you can raise it
+      if(count > 1000) count = 1000;
+      for(let i=0;i<count;i++){
+        const item = generateAddress(country);
+        appendRow(item);
+      }
+    });
+
+    function appendRow(item){
+      const tr = document.createElement('tr');
+      const idx = resultsBody.children.length + 1;
+      tr.innerHTML = `
+        <td class="p-2 align-top">${idx}</td>
+        <td class="p-2 align-top">${item.first}</td>
+        <td class="p-2 align-top">${item.last}</td>
+        <td class="p-2 align-top">${item.company}</td>
+        <td class="p-2 align-top">${item.country}</td>
+        <td class="p-2 align-top">${item.street}</td>
+        <td class="p-2 align-top">${item.apt}</td>
+        <td class="p-2 align-top">${item.city}</td>
+        <td class="p-2 align-top">${item.state}</td>
+        <td class="p-2 align-top">${item.zip}</td>
+        <td class="p-2 align-top">${item.phone}</td>
+        <td class="p-2 align-top">${item.email}</td>
+      `;
+      resultsBody.appendChild(tr);
+    }
+
+    copyCsvBtn.addEventListener('click',()=>{
+      const rows = Array.from(resultsBody.querySelectorAll('tr'));
+      if(rows.length === 0){ alert('No data to copy'); return; }
+      const cols = ['First name','Last name','Company','Country','Street','Apt','City','State','ZIP','Phone','Email'];
+      const csv = [cols.join(',')];
+      rows.forEach(r=>{
+        const cells = Array.from(r.querySelectorAll('td')).slice(1); // skip index
+        const vals = cells.map(c=> '"'+c.textContent.replace(/"/g,'""')+'"');
+        csv.push(vals.join(','));
+      });
+      const csvText = csv.join('\n');
+      navigator.clipboard.writeText(csvText).then(()=> alert('CSV copied to clipboard'))
+        .catch(()=>{ prompt('Copy this CSV', csvText); });
+    });
+
+    clearBtn.addEventListener('click',()=>{ resultsBody.innerHTML=''; });
+
+    // Convenience: generate one on load
+    // appendRow(generateAddress(countryEl.value));
+  </script>
+</body>
+</html>
